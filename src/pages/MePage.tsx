@@ -1,6 +1,6 @@
 import { type FormEvent, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Navigate, useNavigate } from "react-router-dom"
-import { LogOut, RotateCcw, Sparkles, Timer, Type } from "lucide-react"
+import { LogOut, RotateCcw, Sparkles, Timer, Trash2, Type } from "lucide-react"
 import { ActionButton } from "../components/ActionButton"
 import { MinecraftTextPreview } from "../components/MinecraftTextPreview"
 import { SiteCredit } from "../components/SiteCredit"
@@ -143,6 +143,17 @@ export function MePage() {
     setGeneratorKey((key) => key + 1)
   }
 
+  const removeCustomName = () => {
+    if (nameDebounceRef.current !== null) {
+      window.clearTimeout(nameDebounceRef.current)
+      nameDebounceRef.current = null
+    }
+
+    nameJsonRef.current = null
+    setNameJson(null)
+    setDatabaseEntry((entry) => entry.copy().setName([]))
+  }
+
   const haloInputRef = useRef<HTMLInputElement | null>(null)
   const haloDebounceRef = useRef<number | null>(null)
 
@@ -166,6 +177,16 @@ export function MePage() {
     setDatabaseEntry((entry) => entry.copy().setHalo(HALO_DEFAULT))
   }
 
+  const removeCustomHalo = () => {
+    if (haloDebounceRef.current !== null) {
+      window.clearTimeout(haloDebounceRef.current)
+      haloDebounceRef.current = null
+    }
+
+    if (haloInputRef.current) haloInputRef.current.value = haloRgbToCss(HALO_DEFAULT)
+    setDatabaseEntry((entry) => entry.copy().removeHalo())
+  }
+
   const haloInputCss = haloRgbToCss(databaseEntry.hasCustomHalo() ? databaseEntry.getHalo() : HALO_DEFAULT)
 
   useEffect(() => {
@@ -178,11 +199,6 @@ export function MePage() {
 
     const parsedValue = parseScaleInput(normalizedValue)
     if (Number.isFinite(parsedValue)) setDatabaseEntry((entry) => entry.copy().setSize(axis, parsedValue))
-  }
-
-  const resetCustomScale = () => {
-    setScaleInput({ x: "1.00", y: "1.00", z: "1.00" })
-    setDatabaseEntry((entry) => entry.copy().setSizeX(1).setSizeY(1).setSizeZ(1))
   }
 
   const expireAuthSession = useCallback(() => {
@@ -282,7 +298,7 @@ export function MePage() {
   const hasScaleChanged = player !== null && parsedScale.error === null && ! scalesEqual(parsedScale.value, player.scale)
   const hasHaloChanged = player !== null && canEditHalo && player.halo !== null && databaseEntry.getHalo() !== player.halo
   const hasChanges = hasNameChanged || hasScaleChanged || hasHaloChanged
-  const previewHalo = databaseEntry.hasCustomHalo() ? databaseEntry.getHalo() : (canEditHalo ? HALO_DEFAULT : null)
+  const previewHalo = databaseEntry.hasCustomHalo() ? databaseEntry.getHalo() : null
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -452,35 +468,33 @@ export function MePage() {
                   </div>
                 ) }
 
-                <TextField
-                  autoComplete="off"
-                  disabled={ isSaving || ! canEditName }
-                  icon={ <Type className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true"/> }
-                  label="Custom Name"
-                  multiline={ false }
-                  onChange={ event => handleSetNameJson(event.target.value) }
-                  placeholder={ `{"text":"${ displayLabel }","color":"#4498DB"}` }
-                  value={ nameValue }
-                />
+                <div className="flex items-end gap-2">
+                  <div className="min-w-0 flex-1">
+                    <TextField
+                      autoComplete="off"
+                      disabled={ isSaving || ! canEditName }
+                      icon={ <Type className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true"/> }
+                      label="Custom Name"
+                      multiline={ false }
+                      onChange={ event => handleSetNameJson(event.target.value) }
+                      placeholder={ `{"text":"${ displayLabel }","color":"#4498DB"}` }
+                      value={ nameValue }
+                    />
+                  </div>
+                  <ActionButton
+                    aria-label="Remove custom name"
+                    className="h-[46px] w-[46px] shrink-0 px-0 py-0"
+                    disabled={ isSaving || ! canEditName || ! customName }
+                    icon={ <Trash2 className="h-4 w-4" aria-hidden="true"/> }
+                    onClick={ removeCustomName }
+                    variant="danger"
+                  />
+                </div>
               </div>
             </div>
 
             {/* RIGHT COLUMN: Interactive Skin Viewer & Scaling */ }
             <div className="flex flex-col gap-4 text-left">
-
-              <div className="flex items-center justify-between">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Player Scale</label>
-                <ActionButton
-                  aria-label="Reset scale"
-                  className="h-9 min-h-9 rounded-xl px-3 py-0 text-[10px] font-bold uppercase tracking-wider"
-                  disabled={ isSaving || ! canEditSize }
-                  icon={ <RotateCcw className="h-3.5 w-3.5" aria-hidden="true"/> }
-                  onClick={ resetCustomScale }
-                  variant="secondary"
-                >
-                  Reset
-                </ActionButton>
-              </div>
 
               {/* Transparent viewport container */ }
               <div className="relative flex h-[340px] items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-white/[0.035]">
@@ -544,7 +558,7 @@ export function MePage() {
                     type="color"
                   />
                   <span className="shrink-0 rounded-lg border border-white/10 bg-black/15 px-2 py-1 font-mono text-[11px] text-white/55">
-                    { haloToCss(databaseEntry.hasCustomHalo() ? databaseEntry.getHalo() : HALO_DEFAULT) }
+                    { databaseEntry.hasCustomHalo() ? haloToCss(databaseEntry.getHalo()) : "None" }
                   </span>
                   <ActionButton
                     aria-label="Reset halo"
@@ -552,6 +566,14 @@ export function MePage() {
                     disabled={ isSaving || ! canEditHalo }
                     icon={ <RotateCcw className="h-3.5 w-3.5" aria-hidden="true"/> }
                     onClick={ resetCustomHalo }
+                    variant="ghost"
+                  />
+                  <ActionButton
+                    aria-label="Remove halo"
+                    className="h-9 w-9 shrink-0 rounded-lg border-transparent bg-transparent px-0 py-0 text-red-200/60 hover:bg-red-500/10 hover:text-red-100"
+                    disabled={ isSaving || ! canEditHalo || ! databaseEntry.hasCustomHalo() }
+                    icon={ <Trash2 className="h-3.5 w-3.5" aria-hidden="true"/> }
+                    onClick={ removeCustomHalo }
                     variant="ghost"
                   />
                 </div>
