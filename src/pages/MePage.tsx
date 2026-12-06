@@ -10,7 +10,7 @@ import AuthSession from "../lib/AuthSession"
 import { cssRgbToHalo, HALO_DEFAULT, haloRgbToCss, haloToCss } from "../lib/halo"
 import NoammApi, { NoammApiError } from "../lib/NoammApi"
 import NotificationManager from "../lib/NotificationManager"
-import { getPlainMinecraftText } from "../lib/minecraft-text"
+import { getPlainMinecraftText, parseMinecraftTextSegments } from "../lib/minecraft-text"
 import type { ProfilePlayer, Scale } from "../types/profile"
 import { MinecraftSkinViewer } from "../components/MinecraftSkinViewer"
 import { DEFAULT_SCALE, SCALE_AXES } from "../content/database"
@@ -47,7 +47,6 @@ const VARIATION_SELECTORS_REGEX = /[\uFE0F\uFE0E]/g
 const HALO_DEBOUNCE_DELAY_MS = 500
 const NAME_DEBOUNCE_DELAY_MS = 500
 
-const scaleValuesClose = (a: number, b: number) => Math.abs(a - b) < 0.001
 const getCustomNameError = (name: string, username: string | null): string | null => {
   const plainText = getPlainMinecraftText(name).replace(VARIATION_SELECTORS_REGEX, "")
   if (Array.from(plainText).some((character) => SiteConfig.nameRules.bannedCharacters.includes(character))) {
@@ -65,7 +64,23 @@ const getCustomNameError = (name: string, username: string | null): string | nul
     return "Your custom name must contain your Minecraft username. Only symbols/unicodes are supported around it."
   }
 
+  if (! showsUsername(name, username)) return "Your Minecraft username can't be obfuscated in your custom name."
+
   return null
+}
+
+// Same check as the server: some occurrence of the username must have no obfuscated characters.
+const showsUsername = (name: string, username: string) => {
+  const obfuscated = new Set<number>()
+  let plainText = ""
+  for (const segment of parseMinecraftTextSegments(name)) {
+    const text = segment.text.replace(VARIATION_SELECTORS_REGEX, "")
+    if (segment.obfuscated) for (let i = 0; i < text.length; i ++) obfuscated.add(plainText.length + i)
+    plainText += text
+  }
+
+  return Array.from(plainText.matchAll(new RegExp(`(?<![A-Za-z0-9_])${ username }(?![A-Za-z0-9_])`, "gi")))
+    .some((match) => ! Array.from(match[0], (_, i) => match.index + i).some((i) => obfuscated.has(i)))
 }
 
 const validateScale = (scale: Scale): ParsedScale => {
@@ -332,21 +347,7 @@ export function MePage() {
       setPlayer(updatedPlayer)
       AuthSession.updatePlayer(updatedPlayer)
 
-      const rejectedMessages: string[] = []
-      if (getPlainMinecraftText(response.getName()) !== getPlainMinecraftText(entryToSave.getName())) {
-        rejectedMessages.push("Your custom name was rejected by the server. It must match your current Minecraft username.")
-      }
-
-      const submittedScale = entryToSave.toScale()
-      const savedScale = response.toScale()
-      if (! scaleValuesClose(savedScale.x, submittedScale.x) || ! scaleValuesClose(savedScale.y, submittedScale.y) || ! scaleValuesClose(savedScale.z, submittedScale.z)) {
-        rejectedMessages.push("Your scale was rejected by the server.")
-      }
-
-      if (response.getHalo() !== entryToSave.getHalo()) rejectedMessages.push("Your halo color was rejected by the server.")
-
-      if (rejectedMessages.length > 0) setErrorMessage(rejectedMessages.join(" "))
-      else setSuccessMessage("Profile saved.")
+      setSuccessMessage("Profile saved.")
     }
     catch (error) {
       if (error instanceof NoammApiError && (error.status === 401 || error.status === 403)) return expireAuthSession()
