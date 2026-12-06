@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react"
+import { ObfuscatedText } from "../components/ObfuscatedText.tsx"
 import { isJsonRecord, type JsonRecord } from '../utils.ts'
 
 interface ComponentStyle {
@@ -7,6 +8,7 @@ interface ComponentStyle {
   italic: boolean
   underlined: boolean
   strikethrough: boolean
+  obfuscated: boolean
   shadow: boolean
   explicitShadowColor: string | null
 }
@@ -16,6 +18,7 @@ export interface MinecraftTextSegment {
   color: string
   fontFamily?: string
   italic: boolean
+  obfuscated: boolean
   shadowColor: string | null
   strikethrough: boolean
   text: string
@@ -32,7 +35,7 @@ const MINECRAFT_COLORS: Record<string, string> = {
 
 const DEFAULT_STYLE: ComponentStyle = {
   color: "#FFFFFF", bold: false, italic: false, underlined: false,
-  strikethrough: false, shadow: true, explicitShadowColor: null
+  strikethrough: false, obfuscated: false, shadow: true, explicitShadowColor: null
 }
 
 const SYMBOL_FONT_STACK = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Apple Symbols", "Segoe UI Symbol", "Noto Sans Symbols 2", "Noto Sans Symbols", "Arial Unicode MS", sans-serif'
@@ -122,6 +125,7 @@ function resolveComponentStyle(component: JsonRecord, inherited: ComponentStyle)
     italic: component.italic !== undefined ? Boolean(component.italic) : inherited.italic,
     underlined: component.underlined !== undefined ? Boolean(component.underlined) : inherited.underlined,
     strikethrough: component.strikethrough !== undefined ? Boolean(component.strikethrough) : inherited.strikethrough,
+    obfuscated: component.obfuscated !== undefined ? Boolean(component.obfuscated) : inherited.obfuscated,
     shadow: component.shadow !== undefined ? Boolean(component.shadow) : inherited.shadow,
     explicitShadowColor
   }
@@ -169,7 +173,7 @@ function renderTextSpan(text: string, style: ComponentStyle, key: string): React
     <span key={ key }>
       { splitTextByFont(text).map((run, index) => (
         <span key={ `${ key }-${ index }` } style={ { ...textStyle, fontFamily: run.usesSymbolFont ? SYMBOL_FONT_STACK : undefined } }>
-          { run.text }
+          { style.obfuscated ? <ObfuscatedText text={ run.text }/> : run.text }
         </span>
       )) }
     </span>
@@ -195,7 +199,7 @@ function collectTextSegments(component: unknown, inherited: ComponentStyle, segm
   if (component === undefined || component === null) return
   if ([ "string", "number", "boolean" ].includes(typeof component)) {
     for (const run of splitTextByFont(component!.toString())) segments.push({
-      bold: inherited.bold, color: inherited.color, italic: inherited.italic,
+      bold: inherited.bold, color: inherited.color, italic: inherited.italic, obfuscated: inherited.obfuscated,
       shadowColor: effectiveShadowColor(inherited), strikethrough: inherited.strikethrough,
       text: run.text, underlined: inherited.underlined,
       fontFamily: run.usesSymbolFont ? SYMBOL_FONT_STACK : undefined
@@ -212,7 +216,7 @@ function collectTextSegments(component: unknown, inherited: ComponentStyle, segm
 
   if (component.text !== undefined && component.text !== null && component.text !== "") {
     for (const run of splitTextByFont(component.text.toString())) segments.push({
-      bold: style.bold, color: style.color, italic: style.italic,
+      bold: style.bold, color: style.color, italic: style.italic, obfuscated: style.obfuscated,
       shadowColor: effectiveShadowColor(style), strikethrough: style.strikethrough,
       text: run.text, underlined: style.underlined,
       fontFamily: run.usesSymbolFont ? SYMBOL_FONT_STACK : undefined

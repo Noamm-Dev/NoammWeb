@@ -108,7 +108,10 @@ export function MinecraftSkinViewer({ capeUrl, halo = null, height = 400, nameTa
 
     const idleAnimation = new IdleAnimation()
     idleAnimation.speed = 1
-    idleAnimation.addAnimation(() => haloRef.current?.tick())
+    idleAnimation.addAnimation(() => {
+      haloRef.current?.tick()
+      nameTagRef.current?.tick()
+    })
     viewer.animation = idleAnimation
 
     applyViewerState(viewer, null)

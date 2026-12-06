@@ -1,5 +1,6 @@
 import { CanvasTexture, NearestFilter, Sprite, SpriteMaterial } from "three"
-import { getPlainMinecraftText, parseMinecraftTextSegments } from "./minecraft-text"
+import { getPlainMinecraftText, type MinecraftTextSegment, parseMinecraftTextSegments } from "./minecraft-text"
+import { OBFUSCATION_TICK_MS, scrambleText } from "./obfuscation"
 
 interface MinecraftNameTagOptions {
   backgroundStyle?: string | CanvasGradient | CanvasPattern
@@ -8,6 +9,14 @@ interface MinecraftNameTagOptions {
   height?: number
   margin?: [ number, number, number, number ]
   repaintAfterLoaded?: boolean
+}
+
+interface NameTagLayout {
+  ascent: number
+  ctx: CanvasRenderingContext2D
+  logicalHeight: number
+  logicalWidth: number
+  measured: Array<{ renderedWidth: number; segment: MinecraftTextSegment }>
 }
 
 const RENDER_SCALE = 4
@@ -23,6 +32,8 @@ export class MinecraftNameTagObject extends Sprite {
   private readonly margin: [ number, number, number, number ]
   private readonly text: string
   private readonly textMaterial: SpriteMaterial
+  private layout: NameTagLayout | null = null
+  private lastScrambleAt = 0
 
   constructor(text = "", options: MinecraftNameTagOptions = {}) {
     const material = new SpriteMaterial({ alphaTest: 1e-5, transparent: true })
@@ -45,6 +56,17 @@ export class MinecraftNameTagObject extends Sprite {
       this.painted = document.fonts.load(fontProbe, plainText).then(() => this.paint())
     }
     else this.painted = Promise.resolve()
+  }
+
+  tick() {
+    if (! this.layout?.measured.some(({ segment }) => segment.obfuscated)) return
+
+    const now = Date.now()
+    if (now - this.lastScrambleAt < OBFUSCATION_TICK_MS) return
+    this.lastScrambleAt = now
+
+    this.draw(this.layout)
+    if (this.textMaterial.map) this.textMaterial.map.needsUpdate = true
   }
 
   disposeTag() {
@@ -79,7 +101,23 @@ export class MinecraftNameTagObject extends Sprite {
     const ctx = canvas.getContext("2d")
     if (! ctx) return
 
-    ctx.scale(RENDER_SCALE, RENDER_SCALE)
+    this.layout = { ascent, ctx, logicalHeight, logicalWidth, measured }
+    this.draw(this.layout)
+
+    this.textMaterial.map?.dispose()
+    const texture = new CanvasTexture(canvas)
+    texture.magFilter = NearestFilter
+    texture.minFilter = NearestFilter
+    texture.generateMipmaps = false
+    this.textMaterial.map = texture
+    this.textMaterial.needsUpdate = true
+    this.scale.x = (canvas.width / canvas.height) * this.heightValue
+    this.scale.y = this.heightValue
+  }
+
+  private draw({ ascent, ctx, logicalHeight, logicalWidth, measured }: NameTagLayout) {
+    ctx.setTransform(RENDER_SCALE, 0, 0, RENDER_SCALE, 0, 0)
+    ctx.clearRect(0, 0, logicalWidth, logicalHeight)
     ctx.textBaseline = "alphabetic"
     ctx.imageSmoothingEnabled = false
     ctx.fillStyle = this.backgroundStyle
@@ -89,19 +127,20 @@ export class MinecraftNameTagObject extends Sprite {
     const baselineY = this.margin[0] + ascent + 1
 
     for (const { renderedWidth, segment } of measured) {
+      const text = segment.obfuscated ? scrambleText(segment.text) : segment.text
       ctx.font = `${ segment.italic ? "italic " : "" }${ segment.bold ? "bold " : "" }${ this.fontSize }px ${ segment.fontFamily ?? this.fontFamily }`
 
       if (segment.shadowColor) {
         ctx.fillStyle = segment.shadowColor
-        ctx.fillText(segment.text, cursorX + 2, baselineY + 2)
+        ctx.fillText(text, cursorX + 2, baselineY + 2)
       }
 
       ctx.fillStyle = segment.color
-      ctx.fillText(segment.text, cursorX, baselineY)
+      ctx.fillText(text, cursorX, baselineY)
 
       if (segment.bold) {
         for (let offset = 1; offset <= BOLD_PASSES; offset ++) {
-          ctx.fillText(segment.text, cursorX + offset, baselineY)
+          ctx.fillText(text, cursorX + offset, baselineY)
         }
       }
 
@@ -117,15 +156,5 @@ export class MinecraftNameTagObject extends Sprite {
 
       cursorX += renderedWidth
     }
-
-    this.textMaterial.map?.dispose()
-    const texture = new CanvasTexture(canvas)
-    texture.magFilter = NearestFilter
-    texture.minFilter = NearestFilter
-    texture.generateMipmaps = false
-    this.textMaterial.map = texture
-    this.textMaterial.needsUpdate = true
-    this.scale.x = (canvas.width / canvas.height) * this.heightValue
-    this.scale.y = this.heightValue
   }
 }
