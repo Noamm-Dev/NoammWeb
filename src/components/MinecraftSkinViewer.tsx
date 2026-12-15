@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react"
 import { IdleAnimation, SkinViewer as SkinViewer3D } from "skinview3d"
 import fallbackSkinUrl from "../assets/steve.png"
+import { MinecraftDragonWingsObject } from "../lib/MinecraftDragonWingsObject"
 import { MinecraftHaloObject } from "../lib/MinecraftHaloObject"
 import { MinecraftNameTagObject } from "../lib/MinecraftNameTagObject"
 import type { Scale } from "../types/profile"
@@ -8,6 +9,7 @@ import { DEFAULT_SCALE } from '../content/database'
 
 export interface MinecraftSkinViewerProps {
   capeUrl?: string
+  dragonWings?: boolean
   halo?: number | null
   height?: number
   nameTag?: string | null
@@ -59,6 +61,19 @@ function syncHalo(viewer: SkinViewer3D, currentHalo: MinecraftHaloObject | null,
   return nextHalo
 }
 
+function syncDragonWings(viewer: SkinViewer3D, currentDragonWings: MinecraftDragonWingsObject | null, dragonWings: boolean) {
+  if (currentDragonWings) {
+    viewer.playerObject.skin.remove(currentDragonWings)
+    currentDragonWings.dispose()
+  }
+
+  if (! dragonWings) return null
+
+  const nextDragonWings = new MinecraftDragonWingsObject()
+  viewer.playerObject.skin.add(nextDragonWings)
+  return nextDragonWings
+}
+
 async function loadViewerTextures(viewer: SkinViewer3D, skinUrl: string, capeUrl?: string) {
   try {
     await viewer.loadSkin(skinUrl)
@@ -77,11 +92,12 @@ async function loadViewerTextures(viewer: SkinViewer3D, skinUrl: string, capeUrl
   }
 }
 
-export function MinecraftSkinViewer({ capeUrl, halo = null, height = 400, nameTag = null, scale = null, skinUrl, width = 300 }: MinecraftSkinViewerProps) {
+export function MinecraftSkinViewer({ capeUrl, dragonWings = false, halo = null, height = 400, nameTag = null, scale = null, skinUrl, width = 300 }: MinecraftSkinViewerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const viewerRef = useRef<SkinViewer3D | null>(null)
   const nameTagRef = useRef<MinecraftNameTagObject | null>(null)
   const haloRef = useRef<MinecraftHaloObject | null>(null)
+  const dragonWingsRef = useRef<MinecraftDragonWingsObject | null>(null)
   const scaleX = scale?.x
   const scaleY = scale?.y
   const scaleZ = scale?.z
@@ -110,6 +126,7 @@ export function MinecraftSkinViewer({ capeUrl, halo = null, height = 400, nameTa
     idleAnimation.speed = 1
     idleAnimation.addAnimation(() => {
       haloRef.current?.tick()
+      dragonWingsRef.current?.tick()
       nameTagRef.current?.tick()
     })
     viewer.animation = idleAnimation
@@ -129,6 +146,12 @@ export function MinecraftSkinViewer({ capeUrl, halo = null, height = 400, nameTa
         viewer.playerObject.remove(haloRef.current)
         haloRef.current.dispose()
         haloRef.current = null
+      }
+
+      if (dragonWingsRef.current) {
+        viewer.playerObject.skin.remove(dragonWingsRef.current)
+        dragonWingsRef.current.dispose()
+        dragonWingsRef.current = null
       }
 
       if (viewerRef.current === viewer) viewerRef.current = null
@@ -160,6 +183,13 @@ export function MinecraftSkinViewer({ capeUrl, halo = null, height = 400, nameTa
 
     haloRef.current = syncHalo(viewer, haloRef.current, halo)
   }, [ halo ])
+
+  useEffect(() => {
+    const viewer = viewerRef.current
+    if (! viewer) return
+
+    dragonWingsRef.current = syncDragonWings(viewer, dragonWingsRef.current, dragonWings)
+  }, [ dragonWings ])
 
   return (
     <div

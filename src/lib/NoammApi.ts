@@ -58,6 +58,7 @@ class NoammApi {
     const hasName = data.hasName as boolean
     const hasSize = data.hasSize as boolean
     const hasHalo = data.hasHalo === true
+    const hasDragonWings = data.hasDragonWings === true
 
     if (! apiKey || ! playerUuid || ! Number.isFinite(expiresIn) || expiresIn <= 0) return { authenticated: false }
 
@@ -75,7 +76,8 @@ class NoammApi {
         uuid: playerUuid,
         hasName,
         hasSize,
-        hasHalo
+        hasHalo,
+        hasDragonWings
       }
     }
   }

@@ -153,6 +153,11 @@ export default class DatabaseEntry {
     return this
   }
 
+  setDragonWings(dragonWings: number | null) {
+    this.dragonWings = DatabaseEntry.readDragonWings(dragonWings)
+    return this
+  }
+
   removeHalo() {
     this.halo = HALO_UNSET
     return this
@@ -183,6 +188,7 @@ export default class DatabaseEntry {
       ...player,
       displayName: this.getName().trim() || null,
       halo: this.getHalo(),
+      dragonWings: this.dragonWings,
       scale: this.toScale()
     }
   }

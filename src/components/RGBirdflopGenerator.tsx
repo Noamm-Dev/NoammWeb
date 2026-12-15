@@ -108,7 +108,7 @@ function MultiColorSlider({ colors, onChange, disabled }: { colors: { hex: strin
   )
 }
 
-function Toggle({ checked, onChange, disabled, label }: { checked: boolean, onChange: (v: boolean) => void, disabled?: boolean, label: React.ReactNode }) {
+export function Toggle({ checked, onChange, disabled, label }: { checked: boolean, onChange: (v: boolean) => void, disabled?: boolean, label: React.ReactNode }) {
   return (
     <label className={ `flex items-center gap-2 select-none ${ disabled ? "cursor-not-allowed opacity-40" : "cursor-pointer" }` }>
       <button

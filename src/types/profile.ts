@@ -16,12 +16,14 @@ export interface ProfilePlayer {
   aliases: string[]
   displayName: string | null
   halo: number | null
+  dragonWings?: number | null
   scale: Scale | null
   username: string | null
   uuid: string
   hasName?: boolean
   hasSize?: boolean
   hasHalo?: boolean
+  hasDragonWings?: boolean
 }
 
 export interface AuthUser {
