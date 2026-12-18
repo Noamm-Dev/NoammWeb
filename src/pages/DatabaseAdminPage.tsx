@@ -41,6 +41,8 @@ interface DatabaseMenuContentProps {
     money: number
     namedEntries: number
     scaledEntries: number
+    haloEntries: number
+    wingedEntries: number
     totalEntries: number
   }
 }
@@ -63,6 +65,8 @@ const DatabaseMenuContent = ({ isLoading, onLogout, onRefresh, stats }: Database
         [ "Total", stats.totalEntries ],
         [ "Names", stats.namedEntries ],
         [ "Sizes", stats.scaledEntries ],
+        [ "Halos", stats.haloEntries ],
+        [ "Wings", stats.wingedEntries ],
         [ "Money", `~${ stats.money }$` ]
       ].map(([ label, value ]) => (
         <div
@@ -316,13 +320,17 @@ export function DatabaseAdminPage() {
     const ownerEntries = Object.values(owners)
     const names = ownerEntries.filter(it => it.hasName).length
     const sizes = ownerEntries.filter(it => it.hasSize).length
-    const total = names + sizes
+    const halos = ownerEntries.filter(it => it.hasHalo).length
+    const wings = ownerEntries.filter(it => it.hasDragonWings).length
+    const total = names + sizes + halos + wings
     const profit = total * 10
 
     return {
       money: profit,
       namedEntries: names,
       scaledEntries: sizes,
+      haloEntries: halos,
+      wingedEntries: wings,
       totalEntries: total
     }
   }, [ ownerOnlyItems, searchableEntries ])

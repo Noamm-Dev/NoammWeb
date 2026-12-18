@@ -346,6 +346,7 @@ export function DatabaseEntryModal({ initialEntry, initialUuid, isSaving, mode, 
 
           <aside className="rounded-2xl border border-white/10 bg-white/[0.035] p-4">
             <MinecraftSkinViewer
+              dragonWings={ formState.dragonWings.trim() !== "" }
               halo={ formState.halo === HALO_UNSET ? null : formState.halo }
               height={ 360 }
               nameTag={ previewNameTag }
