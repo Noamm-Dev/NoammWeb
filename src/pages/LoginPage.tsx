@@ -5,10 +5,11 @@ import noammHelm from "../assets/noamm-helm.png"
 import { ActionButton } from "../components/ActionButton"
 import { OtpCodeInput } from "../components/OtpCodeInput"
 import { SiteCredit } from "../components/SiteCredit"
+import { StatusBanner } from "../components/StatusBanner"
 import { TextField } from "../components/TextField"
 import AuthSession from "../lib/AuthSession"
 import NotificationManager from "../lib/NotificationManager"
-import noammApi from "../lib/NoammApi.ts"
+import noammApi, { NoammApiError } from "../lib/NoammApi.ts"
 import NoammApi from "../lib/NoammApi.ts"
 import MinecraftApi from "../lib/MinecraftApi"
 import type { ProfilePlayer } from "../types/profile"
@@ -54,6 +55,7 @@ export function LoginPage() {
   const [ codeRemainingMs, setCodeRemainingMs ] = useState<number | null>(null)
   const [ errorMessage, setErrorMessage ] = useState<string | null>(null)
   const [ successMessage, setSuccessMessage ] = useState<string | null>(null)
+  const [ howToPayMessage, setHowToPayMessage ] = useState<string | null>(null)
 
   const normalizedCode = useMemo(() => code.trim(), [ code ])
   const codeLength = noammApi.authConfig.codeLength
@@ -88,6 +90,7 @@ export function LoginPage() {
 
     setErrorMessage(null)
     setSuccessMessage(null)
+    setHowToPayMessage(null)
     setIsRequestingCode(true)
 
     try {
@@ -101,6 +104,8 @@ export function LoginPage() {
       setSuccessMessage(null)
     }
     catch (error) {
+      // the api answers players without cosmetics with the how-to-pay faq, which is too long for a toast
+      if (error instanceof NoammApiError && error.status === 402) return setHowToPayMessage(error.message)
       setErrorMessage(getErrorMessage(error))
     }
     finally {
@@ -183,6 +188,8 @@ export function LoginPage() {
             >
               { isRequestingCode ? "Requesting..." : "Request Code" }
             </ActionButton>
+
+            <StatusBanner message={ howToPayMessage }/>
           </form>
         ) : null }
 
